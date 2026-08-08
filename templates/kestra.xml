@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>Kestra</Name>
+  <Repository>kestra/kestra:latest</Repository>
+  <Registry>https://hub.docker.com/r/kestra/kestra</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/rmead_mpc/kestra-unraid-ca-template/issues</Support>
+  <Project>https://kestra.io/</Project>
+  <Overview>Kestra is an open-source declarative orchestration platform for data, infrastructure, and automation workflows. This Unraid template uses PostgreSQL for repository and queue persistence and local appdata storage for Kestra internal storage.&#xD;
+&#xD;
+RECOMMENDED: Create a user-defined Docker network (for example kestra-net), attach both Kestra and your PostgreSQL container to it, and set the PostgreSQL host below to the PostgreSQL container name. A PostgreSQL container can remain attached to its existing networks at the same time.&#xD;
+&#xD;
+SECURITY: This template mounts /var/run/docker.sock so Kestra can execute Docker-based tasks. Docker socket access is effectively host-level control; only install trusted flows/plugins and keep the Kestra UI protected.</Overview>
+  <Category>Tools:Utilities Network:Other</Category>
+  <WebUI>http://[IP]:[PORT:8080]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/rmead_mpc/kestra-unraid-ca-template/main/templates/kestra.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/rmead_mpc/kestra-unraid-ca-template/main/templates/img/kestra.png</Icon>
+  <ExtraParams>--user=root</ExtraParams>
+  <PostArgs>server standalone --worker-thread=128</PostArgs>
+
+  <Config Name="Web UI Port" Target="8080" Default="8080" Mode="tcp" Description="Kestra Web UI. Container port 8080." Type="Port" Display="always" Required="true" Mask="false"/>
+  <Config Name="Management Port" Target="8081" Default="8081" Mode="tcp" Description="Kestra management/health port. Change the host-side port if 8081 is already used." Type="Port" Display="advanced" Required="true" Mask="false"/>
+
+  <Config Name="Kestra Storage" Target="/app/storage" Default="/mnt/user/appdata/kestra/storage" Mode="rw" Description="Persistent Kestra internal storage." Type="Path" Display="always" Required="true" Mask="false"/>
+  <Config Name="Kestra Working Directory" Target="/tmp/kestra-wd" Default="/mnt/user/appdata/kestra/tmp" Mode="rw" Description="Persistent/host-visible temporary working directory for task execution." Type="Path" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Docker Socket" Target="/var/run/docker.sock" Default="/var/run/docker.sock" Mode="rw" Description="Required for Docker-based Kestra tasks. WARNING: grants host-level Docker control." Type="Path" Display="advanced" Required="true" Mask="false"/>
+
+  <Config Name="PostgreSQL JDBC URL" Target="DATASOURCES_POSTGRES_URL" Default="jdbc:postgresql://postgres:5432/kestra" Description="Use the PostgreSQL container name when both containers share a user-defined Docker network, e.g. jdbc:postgresql://postgres:5432/kestra." Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="PostgreSQL Username" Target="DATASOURCES_POSTGRES_USERNAME" Default="kestra" Description="PostgreSQL user created for Kestra." Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="PostgreSQL Password" Target="DATASOURCES_POSTGRES_PASSWORD" Default="" Description="Password for the Kestra PostgreSQL user." Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="PostgreSQL Driver" Target="DATASOURCES_POSTGRES_DRIVER_CLASS_NAME" Default="org.postgresql.Driver" Description="PostgreSQL JDBC driver class." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+
+  <Config Name="Repository Type" Target="KESTRA_REPOSITORY_TYPE" Default="postgres" Description="Kestra metadata repository backend." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Queue Type" Target="KESTRA_QUEUE_TYPE" Default="postgres" Description="Kestra queue backend." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Storage Type" Target="KESTRA_STORAGE_TYPE" Default="local" Description="Kestra internal storage backend." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Storage Base Path" Target="KESTRA_STORAGE_LOCAL_BASE_PATH" Default="/app/storage" Description="Container path used by Kestra local storage." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Task Temp Directory" Target="KESTRA_TASKS_TMP_DIR_PATH" Default="/tmp/kestra-wd/tmp" Description="Kestra task temporary directory." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Docker Volume Tasks" Target="KESTRA_TASKS_SCRIPTS_DOCKER_VOLUME_ENABLED" Default="true" Description="Allow script tasks to use Docker volumes." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+
+  <Config Name="Kestra URL" Target="KESTRA_URL" Default="http://tower:8080/" Description="Base URL Kestra uses when generating links. Replace tower with your Unraid hostname/IP or reverse-proxy URL." Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="Admin Username" Target="KESTRA_SERVER_BASIC_AUTH_USERNAME" Default="admin@kestra.io" Description="Kestra basic-auth username." Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="Admin Password" Target="KESTRA_SERVER_BASIC_AUTH_PASSWORD" Default="" Description="Set a strong Kestra basic-auth password." Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="Java Options" Target="JAVA_OPTS" Default="-Duser.timezone=America/New_York -Xmx4g" Description="JVM options. Adjust heap for your server." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+</Container>
