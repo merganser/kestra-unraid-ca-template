@@ -1,18 +1,11 @@
-# Equivalent Kestra configuration represented by environment variables
-# in templates/kestra.xml. This file is supplied for reference/debugging only.
-
 datasources:
   postgres:
-    url: jdbc:postgresql://postgres:5432/kestra
+    url: 'jdbc:postgresql://postgres:5432/kestra'
     driver-class-name: org.postgresql.Driver
-    username: kestra
-    password: CHANGE_ME
+    username: 'kestra'
+    password: 'replace-me'
 
 kestra:
-  server:
-    basic-auth:
-      username: admin@kestra.io
-      password: CHANGE_ME
   repository:
     type: postgres
   queue:
@@ -20,11 +13,17 @@ kestra:
   storage:
     type: local
     local:
-      base-path: /app/storage
+      base-path: '/config/storage'
   tasks:
     tmp-dir:
-      path: /tmp/kestra-wd/tmp
+      path: '/config/tmp'
     scripts:
       docker:
-        volume-enabled: true
-  url: http://tower:8080/
+        volume-enabled: false
+  server:
+    basic-auth:
+      username: 'admin@kestra.io'
+      password: 'replace-me'
+  url: 'http://tower:8080/'
+  anonymous-usage-report:
+    enabled: true
