@@ -91,7 +91,8 @@ chown -R "$PUID:$PGID" /config
 umask "$UMASK"
 
 if [[ "${1:-}" == "server" ]]; then
-  set -- /app/kestra "$@" --config "$CONFIG_FILE"
+  set -- "$@" --config "$CONFIG_FILE"
+  exec gosu "$RUN_USER" docker-entrypoint.sh "$@"
 fi
 
 exec gosu "$RUN_USER" "$@"
