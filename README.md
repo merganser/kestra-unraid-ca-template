@@ -1,101 +1,102 @@
-# Kestra for Unraid Community Applications
+# Kestra for Unraid
 
-This repository contains an Unraid Community Applications-compatible Docker template for the official Kestra image.
+This repository builds a thin, Unraid-focused image on top of the official **Kestra OSS** image and provides a Community Applications template. It adds packaging and startup behavior only; Kestra itself and its bundled plugins remain upstream.
 
-## What this is
+## What the wrapper adds
 
-This repository **does not build or fork Kestra**. It wraps the official `kestra/kestra:latest` image in an Unraid DockerMan/Community Applications XML template.
+- One persistent `/config` volume:
+  - `/config/kestra/application.yml` — generated runtime configuration
+  - `/config/storage` — Kestra internal storage
+  - `/config/tmp` — task working files
+- Friendly environment variables instead of fragile nested Micronaut environment keys
+- PostgreSQL repository and queue configuration
+- PUID/PGID/UMASK-aware file ownership
+- Optional Docker socket discovery and group access
+- A container healthcheck using Kestra's management endpoint on port 8081
+- Multi-architecture GHCR publishing for `linux/amd64` and `linux/arm64`
 
-The template is designed for a durable home-server installation:
+## Install on Unraid
 
-- PostgreSQL repository and queue
-- Local persistent Kestra storage under Unraid `appdata`
-- Kestra standalone server
-- Web UI on port 8080
-- Management endpoint on port 8081
-- Docker socket access for Docker-based tasks
-- Configurable basic authentication
-- Configurable JVM heap/timezone
+Use `templates/kestra.xml` as a private template while testing, or install it from Community Applications after publication. The image is version-pinned so an Unraid update does not silently move Kestra to a new release.
 
-## Recommended Docker networking
-
-Create a user-defined Docker network:
-
-```bash
-docker network create kestra-net
-```
-
-Attach your existing PostgreSQL container to it **without removing its current network(s)**:
-
-```bash
-docker network connect kestra-net <postgres-container-name>
-```
-
-Then configure the Kestra container to use `kestra-net` as its primary network and use the PostgreSQL container name in the JDBC URL:
+Create a custom Docker network and attach both Kestra and PostgreSQL. In Unraid's advanced view, set Kestra's network to that network, then use the PostgreSQL container name in the JDBC URL:
 
 ```text
-jdbc:postgresql://<postgres-container-name>:5432/kestra
+jdbc:postgresql://postgres:5432/kestra
 ```
 
-A Docker container can be attached to multiple networks, so your existing Immich-to-PostgreSQL connectivity can remain unchanged.
+The PostgreSQL database and user must already exist. The wrapper does not manage PostgreSQL itself.
 
-## Test privately on Unraid
+## Required settings
 
-Unraid 6.10+ removed the old Template Repositories UI. For local/private CA testing, copy the XML to:
+| Variable | Purpose |
+| --- | --- |
+| `POSTGRES_URL` | PostgreSQL JDBC URL |
+| `POSTGRES_USERNAME` | Kestra database user |
+| `POSTGRES_PASSWORD` | Kestra database password |
+| `KESTRA_ADMIN_USERNAME` | Basic-auth username (an email address is recommended) |
+| `KESTRA_ADMIN_PASSWORD` | Basic-auth password |
+| `KESTRA_URL` | Public URL Kestra uses when creating links |
+
+Common optional variables are `PUID=99`, `PGID=100`, `UMASK=022`, `JAVA_OPTS`, `KESTRA_ANONYMOUS_USAGE=true`, and `KESTRA_DOCKER_VOLUME_ENABLED=false`.
+
+### Bring your own application.yml
+
+The default `KESTRA_CONFIG_MODE=generated` rewrites the managed YAML atomically at each start so Unraid setting changes take effect. To maintain the file yourself, place it at `/config/kestra/application.yml` and set:
+
+```text
+KESTRA_CONFIG_MODE=existing
+```
+
+See `application.yaml.example` for the generated shape.
+
+## Optional Docker socket
+
+Docker tasks are disabled by default. To enable them:
+
+1. Add a Path in the Unraid template from `/var/run/docker.sock` on the host to the same container path.
+2. Set `KESTRA_DOCKER_VOLUME_ENABLED=true`.
+
+At startup, the wrapper detects the socket's numeric group and adds the runtime user to it. This avoids requiring the whole Kestra process to run as root. Docker socket access is nevertheless equivalent to host-level control. Only run trusted flows and plugins.
+
+## Image versions and updates
+
+`Dockerfile` pins the upstream base with `KESTRA_VERSION` (currently `v1.3.20`). Release tags in this repository publish matching immutable tags such as:
+
+```text
+ghcr.io/merganser/kestra-unraid:v1.3.20
+```
+
+The `latest` tag is also published for convenience, but the Unraid XML deliberately uses a version tag. To upgrade Kestra, update the Dockerfile default, CI build argument, template image tag, and release notes; test; then create the matching Git tag.
+
+## Local build and test
+
+```bash
+docker build -t kestra-unraid:test .
+bash tests/entrypoint-test.sh kestra-unraid:test
+```
+
+GitHub Actions validates the XML and scripts, performs the entrypoint/permissions test, checks both supported architectures, and publishes build provenance plus an SBOM to GHCR.
+
+## Private Community Applications testing
+
+Copy the template to:
 
 ```text
 /boot/config/plugins/community.applications/private/kestra/kestra.xml
 ```
 
-Then open **Apps** and look in the **Private** category.
+The included `scripts/install-private-template.sh` performs that copy when run on Unraid.
 
-Helper:
+## Health and troubleshooting
 
-```bash
-bash scripts/install-private-template.sh
-```
+Docker checks `http://127.0.0.1:8081/health`. A healthy response includes PostgreSQL connectivity. Inspect container logs if the state remains `starting` or becomes `unhealthy`. The most common causes are an unreachable PostgreSQL hostname, incorrect credentials, or containers not sharing a Docker network.
 
-## Preparing this repository for GitHub
+## References
 
-Replace every occurrence of:
+- [Kestra Docker installation](https://kestra.io/docs/installation/docker)
+- [Kestra with PostgreSQL](https://kestra.io/docs/installation/docker-compose)
+- [Kestra monitoring and health checks](https://kestra.io/docs/administrator-guide/monitoring)
+- [Unraid container management](https://docs.unraid.net/unraid-os/using-unraid-to/run-docker-containers/managing-and-customizing-containers/)
 
-```text
-rmead_mpc
-```
-
-with the GitHub account/org that will own the repository.
-
-The recommended repository name is:
-
-```text
-kestra-unraid-ca-template
-```
-
-The repository must be public for Community Applications ingestion.
-
-## Community Applications publication
-
-After testing the template:
-
-1. Publish this repository publicly on GitHub.
-2. Create an Unraid support thread for the template.
-3. Update `<Support>` in `templates/kestra.xml` to that support-thread URL.
-4. Confirm `<TemplateURL>` resolves to the raw XML on the public GitHub repository.
-5. Submit the template repository to the current Unraid Community Applications publishing thread/process.
-6. Check CA **Statistics → Template Errors / Invalid Templates** after feed processing if it does not appear.
-
-See `SUBMISSION.md` for the publication checklist.
-
-## Security note
-
-Mounting `/var/run/docker.sock` gives the Kestra container very powerful control over the Docker host. This is needed for Docker-based workflow tasks, but it should be treated as host-level privilege. Protect Kestra authentication, do not run untrusted flows/plugins, and avoid exposing the UI directly to the public Internet.
-
-## Official references
-
-- Kestra: https://kestra.io/
-- Kestra Docker Compose/PostgreSQL docs: https://kestra.io/docs/installation/docker-compose
-- Kestra configuration basics: https://kestra.io/docs/configuration/configuration-basics
-- Unraid container management: https://docs.unraid.net/unraid-os/using-unraid-to/run-docker-containers/managing-and-customizing-containers/
-
-
-> The included `templates/img/kestra.png` is a simple community-template icon, not the official Kestra brand mark.
+Kestra is licensed by its upstream authors under Apache-2.0. This repository's wrapper files do not modify or replace Kestra.

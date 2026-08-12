@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+
+exec curl --fail --silent --show-error --max-time 8 "${KESTRA_HEALTHCHECK_URL:-http://127.0.0.1:8081/health}" >/dev/null
