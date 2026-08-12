@@ -6,8 +6,8 @@ USER root
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl gosu \
     && rm -rf /var/lib/apt/lists/* \
-    && groupadd --gid 1000 kestra-unraid \
-    && useradd --uid 1000 --gid 1000 --home-dir /config --shell /bin/bash kestra-unraid \
+    && groupadd --system kestra-unraid \
+    && useradd --system --gid kestra-unraid --home-dir /config --shell /bin/bash --no-create-home kestra-unraid \
     && mkdir -p /config/kestra /config/storage /config/tmp
 
 COPY root/ /
