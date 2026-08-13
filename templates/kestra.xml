@@ -31,5 +31,6 @@
   <Config Name="UMASK" Target="UMASK" Default="022" Description="File creation mask." Type="Variable" Display="advanced" Required="true" Mask="false"/>
   <Config Name="Java Options" Target="JAVA_OPTS" Default="-Duser.timezone=America/New_York -Xmx4g" Description="JVM options; adjust heap and timezone for your server." Type="Variable" Display="advanced" Required="false" Mask="false"/>
   <Config Name="Usage Reporting" Target="KESTRA_ANONYMOUS_USAGE" Default="true" Description="Send anonymous usage data to Kestra." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Default Script Runner" Target="KESTRA_SCRIPT_RUNNER" Default="process" Description="process: safe out-of-box execution inside Kestra; docker: isolated containers and requires the Docker socket; native: preserve Kestra upstream defaults." Type="Variable" Display="always" Required="true" Mask="false"/>
   <Config Name="Docker Volume Tasks" Target="KESTRA_DOCKER_VOLUME_ENABLED" Default="false" Description="Enable only after adding /var/run/docker.sock as an optional Path in the template. Socket access grants host-level control." Type="Variable" Display="advanced" Required="true" Mask="false"/>
 </Container>

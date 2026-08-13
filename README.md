@@ -10,6 +10,7 @@ This repository builds a thin, Unraid-focused image on top of the official **Kes
   - `/config/tmp` — task working files
 - Friendly environment variables instead of fragile nested Micronaut environment keys
 - PostgreSQL repository and queue configuration
+- A configurable default script runner, with safe Process execution out of the box
 - PUID/PGID/UMASK-aware file ownership
 - Optional Docker socket discovery and group access
 - A container healthcheck using Kestra's management endpoint on port 8081
@@ -38,7 +39,26 @@ The PostgreSQL database and user must already exist. The wrapper does not manage
 | `KESTRA_ADMIN_PASSWORD` | Basic-auth password |
 | `KESTRA_URL` | Public URL Kestra uses when creating links |
 
-Common optional variables are `PUID=99`, `PGID=100`, `UMASK=022`, `JAVA_OPTS`, `KESTRA_ANONYMOUS_USAGE=true`, and `KESTRA_DOCKER_VOLUME_ENABLED=false`.
+Common optional variables are `PUID=99`, `PGID=100`, `UMASK=022`, `JAVA_OPTS`, `KESTRA_ANONYMOUS_USAGE=true`, `KESTRA_SCRIPT_RUNNER=process`, and `KESTRA_DOCKER_VOLUME_ENABLED=false`.
+
+## Script runner modes
+
+The Unraid template defaults `KESTRA_SCRIPT_RUNNER` to `process`. This makes Kestra's tutorial and other script tasks work immediately without granting access to the Unraid Docker daemon. The generated setting is a non-forced global plugin default, so any flow can still select a different task runner explicitly.
+
+Available modes:
+
+| Mode | Behavior |
+| --- | --- |
+| `process` | Safe default. Script tasks execute as child processes inside the Kestra container. Only tools installed in that image are available. |
+| `docker` | Script tasks use isolated Docker containers. The wrapper requires `/var/run/docker.sock`, grants the runtime user access to its group, and sets `DOCKER_HOST=unix:///var/run/docker.sock`. |
+| `native` | Adds no global runner default and preserves Kestra's upstream behavior, which currently defaults script tasks to Docker. |
+
+The default is not forced. For example, a flow can use Docker while the installation default remains Process:
+
+```yaml
+taskRunner:
+  type: io.kestra.plugin.scripts.runner.docker.Docker
+```
 
 ### Bring your own application.yml
 
@@ -50,14 +70,15 @@ KESTRA_CONFIG_MODE=existing
 
 See `application.yaml.example` for the generated shape.
 
-## Optional Docker socket
+## Enabling the Docker runner
 
-Docker tasks are disabled by default. To enable them:
+Docker tasks are disabled by default. To make Docker the installation-wide default:
 
 1. Add a Path in the Unraid template from `/var/run/docker.sock` on the host to the same container path.
-2. Set `KESTRA_DOCKER_VOLUME_ENABLED=true`.
+2. Set **Default Script Runner** to `docker`.
+3. Set `KESTRA_DOCKER_VOLUME_ENABLED=true` only when flows need to bind-mount host paths into task containers.
 
-At startup, the wrapper detects the socket's numeric group and adds the runtime user to it. This avoids requiring the whole Kestra process to run as root. Docker socket access is nevertheless equivalent to host-level control. Only run trusted flows and plugins.
+At startup, the wrapper detects the socket's numeric group and adds the runtime user to it. It refuses to start in Docker mode if the socket is missing, avoiding a running installation whose script tasks are guaranteed to fail. This avoids requiring the whole Kestra process to run as root. Docker socket access is nevertheless equivalent to host-level control. Only run trusted flows and plugins.
 
 ## Image versions and updates
 
