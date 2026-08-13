@@ -27,3 +27,9 @@ kestra:
   url: 'http://tower:8080/'
   anonymous-usage-report:
     enabled: true
+  plugins:
+    defaults:
+      - type: io.kestra.plugin.scripts
+        values:
+          taskRunner:
+            type: io.kestra.plugin.core.runner.Process

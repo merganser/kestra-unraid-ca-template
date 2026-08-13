@@ -12,6 +12,7 @@ PUID="${PUID:-99}"
 PGID="${PGID:-100}"
 UMASK="${UMASK:-022}"
 CONFIG_FILE="${KESTRA_CONFIG_FILE:-/config/kestra/application.yml}"
+SCRIPT_RUNNER="${KESTRA_SCRIPT_RUNNER:-process}"
 RUN_USER=kestra-unraid
 RUN_GROUP=kestra-unraid
 
@@ -20,6 +21,8 @@ is_uint "$PGID" || die "PGID must be a positive integer"
 [[ "$UMASK" =~ ^0?[0-7]{3}$ ]] || die "UMASK must be a three- or four-digit octal value"
 is_bool "${KESTRA_DOCKER_VOLUME_ENABLED:-false}" || die "KESTRA_DOCKER_VOLUME_ENABLED must be true or false"
 is_bool "${KESTRA_ANONYMOUS_USAGE:-true}" || die "KESTRA_ANONYMOUS_USAGE must be true or false"
+[[ "$SCRIPT_RUNNER" == "process" || "$SCRIPT_RUNNER" == "docker" || "$SCRIPT_RUNNER" == "native" ]] \
+  || die "KESTRA_SCRIPT_RUNNER must be process, docker, or native"
 
 groupmod --non-unique --gid "$PGID" "$RUN_GROUP"
 usermod --non-unique --uid "$PUID" --gid "$PGID" "$RUN_USER"
@@ -35,6 +38,21 @@ if [[ -S /var/run/docker.sock ]]; then
 else
   log "Docker socket not mounted; Docker-based tasks are disabled."
 fi
+
+case "$SCRIPT_RUNNER" in
+  process)
+    log "Script tasks default to the Process runner."
+    ;;
+  docker)
+    [[ -S /var/run/docker.sock ]] \
+      || die "Docker runner selected but /var/run/docker.sock is not mounted"
+    export DOCKER_HOST=unix:///var/run/docker.sock
+    log "Script tasks default to Docker via ${DOCKER_HOST}."
+    ;;
+  native)
+    log "Using Kestra's native script-runner defaults."
+    ;;
+esac
 
 install -d -o "$PUID" -g "$PGID" -m 0750 \
   /config /config/kestra "${KESTRA_STORAGE_PATH:-/config/storage}" "${KESTRA_TMP_PATH:-/config/tmp}"
@@ -79,6 +97,16 @@ kestra:
   anonymous-usage-report:
     enabled: ${KESTRA_ANONYMOUS_USAGE:-true}
 EOF
+  if [[ "$SCRIPT_RUNNER" == "process" ]]; then
+    cat >> "$config_tmp" <<'EOF'
+  plugins:
+    defaults:
+      - type: io.kestra.plugin.scripts
+        values:
+          taskRunner:
+            type: io.kestra.plugin.core.runner.Process
+EOF
+  fi
   chown "$PUID:$PGID" "$config_tmp"
   chmod 0600 "$config_tmp"
   mv -f "$config_tmp" "$CONFIG_FILE"
